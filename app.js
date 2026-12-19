@@ -93,8 +93,9 @@
     try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); SFX[k].forEach(n => tone(...n)); } catch (e) { /* no audio device */ }
   }
 
-  /* ---------- background music: "Medieval: The Bard's Tale" by RandomMind (CC0, opengameart.org) ---------- */
-  const MUSIC = 'assets/audio/music_bard.mp3', MUSIC_VOL = .12;
+  /* ---------- background music: "Medieval — Harp and Flute Ambient" (Orchestralis, @orchestralis_music) — the track from
+     Zel's reference TikTok. Full track via yt-dlp (youtube CCeqiPezfYw), trimmed to 160 s, 6 s seam crossfade -> 154 s loop. ---------- */
+  const MUSIC = 'assets/audio/music_medieval.mp3', MUSIC_VOL = .12;
   let musicBuf = null, musicAsk = null, musicSrc = null, musicAmp = null;
   function musicPlay() {
     if (!musicBuf || musicSrc || store.muted || document.hidden) return;
