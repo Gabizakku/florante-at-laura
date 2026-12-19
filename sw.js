@@ -1,6 +1,6 @@
 /* Offline copy of the whole game. Bump CACHE whenever anything in assets/ changes. */
-const CACHE = 'fl-game-v5';
-const CORE = ['./', './index.html', './style.css', './app.js', './scenes.js', './kabanata.js', './heads.js', './manifest.webmanifest', './assets/icons/icon-192.png'];
+const CACHE = 'fl-game-v6';
+const CORE = ['./', './index.html', './style.css', './app.js', './scenes.js', './kabanata.js', './heads.js', './manifest.webmanifest', './assets/icons/icon-192.png', './assets/audio/music_bard.mp3'];
 const ART = [
   './assets/art/adolfo.webp',
   './assets/art/aladin.webp',

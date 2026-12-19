@@ -93,6 +93,43 @@
     try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); SFX[k].forEach(n => tone(...n)); } catch (e) { /* no audio device */ }
   }
 
+  /* ---------- background music: "Medieval: The Bard's Tale" by RandomMind (CC0, opengameart.org) ---------- */
+  const MUSIC = 'assets/audio/music_bard.mp3', MUSIC_VOL = .12;
+  let musicBuf = null, musicAsk = null, musicSrc = null, musicAmp = null;
+  function musicPlay() {
+    if (!musicBuf || musicSrc || store.muted || document.hidden) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === 'suspended') ac.resume();
+      musicAmp = ac.createGain(); musicAmp.gain.setValueAtTime(.0001, ac.currentTime);
+      musicAmp.gain.linearRampToValueAtTime(MUSIC_VOL, ac.currentTime + 2);
+      musicSrc = ac.createBufferSource(); musicSrc.buffer = musicBuf; musicSrc.loop = true;
+      musicSrc.connect(musicAmp).connect(ac.destination); musicSrc.start();
+    } catch (e) { musicSrc = null; musicAmp = null; }
+  }
+  function musicStop() {
+    if (!musicSrc) return;
+    const s = musicSrc, g = musicAmp; musicSrc = null; musicAmp = null;
+    try { const t = ac.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(.0001, t + .35); s.stop(t + .4); } catch (e) {}
+  }
+  function musicKick() { /* any tap or key press may start the music; phones need a gesture first */
+    if (store.muted) return;
+    try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) { return; }
+    if (musicBuf) return musicPlay();
+    if (musicAsk) return;
+    musicAsk = fetch(MUSIC).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); })
+      .then(b => new Promise((ok, no) => ac.decodeAudioData(b, ok, no)))
+      .then(buf => { musicBuf = buf; musicPlay(); })
+      .catch(() => {})
+      .then(() => { musicAsk = null; });
+  }
+  addEventListener('pointerdown', musicKick, true);
+  addEventListener('keydown', musicKick, true);
+  document.addEventListener('visibilitychange', () => {
+    if (!ac) return;
+    if (document.hidden) { try { ac.suspend(); } catch (e) {} } else if (!store.muted) { ac.resume(); musicPlay(); }
+  });
+
   /* ---------- stage: fills phones edge to edge; turns itself on a phone held upright ---------- */
   let scale = 1, turned = false, W = 1440, H = 810, cur = 'cover';
   function fit() {
@@ -206,14 +243,14 @@
       const b = el('button', 'burger', '', menu); b.setAttribute('aria-label', 'Menu'); hud.append(b);
       if (S[cur].game) hud.append(el('div', 'score', `${ICON.star(1).replace('<svg', '<svg width="34" height="34"').replace('#F15E62', '#FFC52E')}<b>${st.score} / ${TOTAL}</b>`));
     }
-    const s = el('button', 'snd' + (story ? '' : ' solo'), '', () => { store.muted = !store.muted; save(); set(); sfx('tap'); });
+    const s = el('button', 'snd' + (story ? '' : ' solo'), '', () => { store.muted = !store.muted; save(); set(); if (store.muted) musicStop(); else { sfx('tap'); musicKick(); } });
     const set = () => { s.innerHTML = store.muted ? ICON.off : ICON.on; s.setAttribute('aria-label', store.muted ? 'Buksan ang tunog' : 'Patayin ang tunog'); };
     set(); hud.append(s);
   }
   function menu() {
     sfx('tap');
     const l = el('div', 'menu-list');
-    [['Ituloy ang kuwento', closeModal], ['Mga Kabanata', () => go('chapters')], ['How to Play', howTo], ['Record', record], ['Answer', answers], ['Home', () => go('home')]]
+    [['Ituloy ang kuwento', closeModal], ['New Game', newGame], ['Mga Kabanata', () => go('chapters')], ['How to Play', howTo], ['Record', record], ['Answer', answers], ['Home', () => go('home')]]
       .forEach(([t, f], i) => l.append(pill(t, f, 'big' + (i ? ' y' : ''))));
     openModal('MENU', l);
   }
@@ -461,7 +498,7 @@
     const b = el('nav', 'homebtns');
     const resume = st.pos > FIRST;
     b.append(pill(resume ? 'Ituloy' : 'Play', () => { sfx('tap'); resume ? go(st.pos) : startChapter(26); }, 'big'));
-    if (resume) b.append(pill('Mga Kabanata', () => go('chapters'), 'big y'));
+    if (resume) b.append(pill('New Game', newGame, 'big y'), pill('Mga Kabanata', () => go('chapters'), 'big y'));
     b.append(pill('How to Play', howTo, 'big y'), pill('Record', record, 'big y'), pill('Answer', answers, 'big y'));
     scene.append(b);
     const h = el('div', 'hello', `<span>${esc(st.user)}, ${st.score} / ${TOTAL} puntos</span>`); h.append(el('button', '', 'Palitan', () => go('cover'))); scene.append(h);
@@ -501,6 +538,12 @@
     const d = el('div', '', '<p style="margin-top:0">Babalik sa zero ang iskor at oras mo. Mananatili sa Record ang mga natapos mong laro.</p>'), g = el('div', 'btns');
     g.append(pill('Oo, magsimula muli', () => { Object.assign(st, { score: 0, res: {}, done: {}, time: 0, pos: 0, seen: {} }); save(); startChapter(26); }), pill('Huwag muna', closeModal, 'y')); d.append(g);
     openModal('SUBUKAN MULI', d);
+  }
+  /* "New Game" (client ask 12-20 00:03): back to the start without pressing Back page by page */
+  function newGame() {
+    const d = el('div', '', '<p style="margin-top:0">Magsisimula kang muli sa <b>Kabanata 26</b>. Babalik sa zero ang iskor at oras ng laro mo ngayon. Mananatili sa Record ang mga natapos mong laro.</p>'), g = el('div', 'btns');
+    g.append(pill('Oo, bagong laro', () => { sfx('tap'); Object.assign(st, { score: 0, res: {}, done: {}, time: 0, pos: 0, seen: {} }); save(); startChapter(26); }), pill('Huwag muna', closeModal, 'y')); d.append(g);
+    openModal('NEW GAME', d);
   }
 
   /* ---------- menu pages ---------- */
@@ -565,6 +608,6 @@
   });
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
-  window.__fl = { go, get cur() { return cur; }, get st() { return st; } };
+  window.__fl = { go, get cur() { return cur; }, get st() { return st; }, get audio() { return { ctx: ac ? ac.state : '', dur: musicBuf ? musicBuf.duration : 0, playing: !!musicSrc, muted: store.muted }; } };
   go('cover');
 })();
