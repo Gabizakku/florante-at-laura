@@ -1,5 +1,5 @@
 /* Florante at Laura E-Book Game — offline shell (network-first for app files, cache-first for media) */
-const CACHE = 'fl-game-v2';
+const CACHE = 'fl-game-v3';
 const CORE = [
   './', './index.html', './style.css', './app.js', './data.js', './manifest.webmanifest',
   './assets/icons/icon-192.png'

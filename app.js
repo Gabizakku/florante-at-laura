@@ -37,32 +37,120 @@
     35: { word: 'TAKSIL', fixed: [0, 0, 1, 1, 0, 1], extras: ['E', 'O', 'N', 'S'] }
   };
 
-  /* ---------- state ---------- */
-  function freshState() { return { user: '', student: '', score: 0, res: {}, hist: [] }; }
-  var st = freshState();
+  /* ---------- state: one record per student, keyed by user + student number ---------- */
+  function pkey(u, n) { return String(u || '').trim().toLowerCase() + '|' + String(n || '').trim().toLowerCase(); }
+  function newProfile(u, n) { return { user: u || '', student: n || '', score: 0, res: {}, hist: [], time: 0 }; }
+  var store = { profiles: {}, last: '', muted: false };
   try {
     var raw = localStorage.getItem(KEY);
-    if (raw) { var o = JSON.parse(raw); if (o && typeof o === 'object') { st = Object.assign(freshState(), o); } }
+    var o = raw ? JSON.parse(raw) : null;
+    if (o && o.profiles && typeof o.profiles === 'object') {
+      store.profiles = o.profiles;
+      store.last = o.last || '';
+      store.muted = !!o.muted;
+    } else if (o && (o.user || o.student || o.score)) {
+      // migrate the old single-student save
+      var mk = pkey(o.user, o.student);
+      store.profiles[mk] = Object.assign(newProfile(o.user, o.student), { score: Number(o.score) || 0, res: o.res || {}, hist: o.hist || [] });
+      store.last = mk;
+    }
   } catch (e) {}
-  if (!st.res || typeof st.res !== 'object') st.res = {};
-  if (!st.hist) st.hist = [];
-  st.score = Number(st.score) || 0;
+  Object.keys(store.profiles).forEach(function (k) {
+    var pr = store.profiles[k];
+    pr.score = Number(pr.score) || 0;
+    if (!pr.res || typeof pr.res !== 'object') pr.res = {};
+    if (!pr.hist) pr.hist = [];
+    pr.time = Number(pr.time) || 0;
+  });
+  var curKey = store.last || '';
+  var st = store.profiles[curKey] || newProfile('', '');
 
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
+  function save() {
+    try {
+      if (st && (st.user || st.student)) { store.last = pkey(st.user, st.student); curKey = store.last; }
+      localStorage.setItem(KEY, JSON.stringify(store));
+    } catch (e) {}
+  }
   function award(id, pts) {
     if (pts <= 0) return;
     st.res[id] = (st.res[id] || 0) + pts;
     st.score = (st.score || 0) + pts;
     save();
-    renderChip();
+    renderHud();
   }
+
+  /* ---------- play clock (elapsed time per student) ---------- */
+  var playTimer = null, lastTick = 0, tickN = 0;
+  function fmtTime(ms) {
+    var s = Math.floor((ms || 0) / 1000), m = Math.floor(s / 60);
+    s = s % 60;
+    return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+  }
+  function tick() {
+    var now = Date.now(), d = now - lastTick;
+    lastTick = now;
+    if (d > 0 && d < 30000) st.time = (st.time || 0) + d;
+    var el = document.getElementById('timechip');
+    if (el) el.textContent = '\u23f1 ' + fmtTime(st.time || 0);
+    if (++tickN % 5 === 0) save();
+  }
+  function startPlayTimer() {
+    var p = Number(cur);
+    if (cur === 'cover' || cur === 'menu' || cur === 'end' || isNaN(p) || p < 3 || p > 35) return;
+    lastTick = Date.now();
+    if (!playTimer) playTimer = setInterval(tick, 1000);
+  }
+  function stopPlayTimer() {
+    if (playTimer) { clearInterval(playTimer); playTimer = null; }
+    if (lastTick) {
+      var d = Date.now() - lastTick; lastTick = 0;
+      if (d > 0 && d < 30000) { st.time = (st.time || 0) + d; save(); }
+    }
+  }
+
+  /* ---------- small WebAudio sound effects ---------- */
+  var actx = null;
+  function audioCtx() {
+    if (actx) return actx;
+    try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { actx = null; }
+    return actx;
+  }
+  function tone(f, dur, when, type, vol) {
+    var c = audioCtx(); if (!c) return;
+    var t0 = c.currentTime + (when || 0);
+    var o = c.createOscillator(), g = c.createGain();
+    o.type = type || 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(vol || 0.07, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(c.destination);
+    o.start(t0); o.stop(t0 + dur + 0.03);
+  }
+  function sfx(kind) {
+    if (store.muted) return;
+    var c = audioCtx(); if (!c) return;
+    if (c.state === 'suspended') { try { c.resume(); } catch (e) {} }
+    if (kind === 'click') tone(720, 0.06, 0, 'triangle', 0.05);
+    else if (kind === 'flip') tone(520, 0.08, 0, 'triangle', 0.06);
+    else if (kind === 'place') tone(440, 0.07, 0, 'sine', 0.06);
+    else if (kind === 'good') { tone(660, 0.12, 0, 'triangle', 0.08); tone(880, 0.16, 0.10, 'triangle', 0.08); }
+    else if (kind === 'bad') { tone(190, 0.18, 0, 'sawtooth', 0.06); tone(150, 0.2, 0.12, 'sawtooth', 0.05); }
+    else if (kind === 'win') { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, 0.22, i * 0.11, 'triangle', 0.08); }); }
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('button, .sq-tile, .wtile, .mcard, .opt, .mbtn') : null;
+    if (t && !t.classList.contains('locked') && !t.classList.contains('used')) sfx('click');
+  }, true);
+
   function isDone(id) { return st.res[id] !== undefined; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
   /* ---------- viewport scaling ---------- */
+  var viewScale = 1;
   function fit() {
     var vw = window.innerWidth || 1440, vh = window.innerHeight || 810;
     var s = Math.min(vw / 1440, vh / 810);
+    viewScale = s || 1;
     stageEl.style.transform = 'translate(-50%,-50%) scale(' + s + ')';
   }
   window.addEventListener('resize', fit);
@@ -103,26 +191,54 @@
     return b;
   }
 
-  /* ---------- score chip ---------- */
-  function renderChip() {
-    var old = hudEl.querySelector('.scorechip');
-    if (old) old.remove();
+  /* ---------- HUD column: score, play clock, sound toggle ---------- */
+  function renderHud() {
+    if (cur === 'cover') return;
+    var col = hudEl.querySelector('.hudcol');
+    if (!col) { col = document.createElement('div'); col.className = 'hudcol'; hudEl.appendChild(col); }
+    col.innerHTML = '';
     var p = Number(cur);
-    if (ACTIVITIES.indexOf(p) < 0) return;
-    var c = document.createElement('div');
-    c.className = 'scorechip';
-    c.textContent = '★ ' + (st.score || 0) + ' / ' + TOTAL_MAX;
-    hudEl.appendChild(c);
+    if (ACTIVITIES.indexOf(p) >= 0) {
+      var c = document.createElement('div');
+      c.className = 'scorechip';
+      c.textContent = '★ ' + (st.score || 0) + ' / ' + TOTAL_MAX;
+      col.appendChild(c);
+    }
+    if (!isNaN(p) && p >= 3 && p <= 35) {
+      var tc = document.createElement('div');
+      tc.className = 'timechip'; tc.id = 'timechip';
+      tc.textContent = '\u23f1 ' + fmtTime(st.time || 0);
+      col.appendChild(tc);
+    }
+    var sb = document.createElement('button');
+    sb.type = 'button';
+    sb.className = 'soundbtn';
+    sb.setAttribute('aria-label', store.muted ? 'Buksan ang tunog' : 'I-mute ang tunog');
+    sb.title = sb.getAttribute('aria-label');
+    sb.textContent = store.muted ? '\ud83d\udd07' : '\ud83d\udd0a';
+    sb.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      store.muted = !store.muted;
+      sb.textContent = store.muted ? '\ud83d\udd07' : '\ud83d\udd0a';
+      sb.setAttribute('aria-label', store.muted ? 'Buksan ang tunog' : 'I-mute ang tunog');
+      if (!store.muted) sfx('click');
+      save();
+    });
+    col.appendChild(sb);
   }
 
   /* ---------- routing ---------- */
   var cur = 'cover';
   function go(s) {
+    stopPlayTimer();
     cur = s;
     closeModal();
     layerEl.innerHTML = '';
     hudEl.innerHTML = '';
     render();
+    renderHud();
+    layerEl.classList.remove('pagein'); void layerEl.offsetWidth; layerEl.classList.add('pagein');
+    startPlayTimer();
   }
   function nextPage() {
     var p = Number(cur);
@@ -135,12 +251,13 @@
     if (p > 3) go(p - 1); else go('menu');
   }
   function finish() {
-    var sig = (st.user || '') + '|' + st.student + '|' + st.score;
+    var sig = (st.user || '') + '|' + st.student + '|' + st.score + '|' + (st.time || 0);
     if (!st.hist.length || st.hist[0].sig !== sig) {
-      st.hist.unshift({ name: st.user, student: st.student, score: st.score, when: new Date().toLocaleString(), sig: sig });
+      st.hist.unshift({ name: st.user, student: st.student, score: st.score, time: st.time || 0, when: new Date().toLocaleString(), sig: sig });
       st.hist = st.hist.slice(0, 12);
       save();
     }
+    sfx('win');
     go('end');
   }
 
@@ -157,7 +274,6 @@
     bgEl.src = 'assets/bg/s' + String(p).padStart(2, '0') + '.webp';
     preloadNext();
     addBaseHotspots(p);
-    renderChip();
     if (p === 8) initMemory();
     else if (p === 14) initSeq();
     else if (QUIZ[p]) initQuiz(p);
@@ -243,12 +359,14 @@
       toast('Ilagay ang pangalan at student number.', 'bad');
       return;
     }
-    if (st.user !== u || st.student !== n) {
-      st.user = u; st.student = n; st.score = 0; st.res = {};
-    } else {
-      st.user = u; st.student = n;
-    }
+    var k = pkey(u, n);
+    var known = !!store.profiles[k];
+    if (!known) store.profiles[k] = newProfile(u, n);
+    st = store.profiles[k];
+    st.user = u; st.student = n;
+    curKey = k;
     save();
+    if (known && (st.score || Object.keys(st.res).length)) toast('Maligayang pagbabalik, ' + u + '!', 'ok', 1500);
     go('menu');
   }
 
@@ -308,6 +426,7 @@
     if (i === q.correct) {
       var already = isDone('q' + p);
       el.classList.add('opt-correct', 'locked');
+      sfx('good');
       if (!already) award('q' + p, q.pts);
       showResult({
         title: 'Tama!', sub: q.sub || '', pts: already ? 0 : q.pts,
@@ -315,6 +434,7 @@
       });
     } else {
       el.classList.add('opt-wrong');
+      sfx('bad');
       toast('Mali — subukan muli!', 'bad', 1300);
       setTimeout(function () { el.classList.remove('opt-wrong'); }, 650);
     }
@@ -382,12 +502,14 @@
         card.addEventListener('click', function () {
           if (lock || card.classList.contains('flipped') || card.classList.contains('matched')) return;
           card.classList.add('flipped');
+          sfx('flip');
           if (!first) { first = card; return; }
           var a = first, b = card; first = null; lock = true;
           if (a.dataset.k === b.dataset.k) {
             setTimeout(function () {
               a.classList.add('matched'); b.classList.add('matched');
               matched += 2;
+              sfx('good');
               award('mem8', 5);
               toast('Tama! +5 puntos', 'ok', 1100);
               lock = false;
@@ -403,6 +525,7 @@
           } else {
             setTimeout(function () {
               a.classList.remove('flipped'); b.classList.remove('flipped');
+              sfx('bad');
               lock = false;
             }, 820);
           }
@@ -443,9 +566,9 @@
       return s;
     });
     var slotBoxes = SEQ_SLOTS;
-    var order = saved ? SEQ_CORRECT.slice() : SEQ_ORDER.slice();
-    if (!saved) { /* bank order is the mock's order; player taps in sequence */ }
+    var checkBtn = null;
 
+    function tileInSlot(i) { return layerEl.querySelector('.sq-tile[data-slot="' + i + '"]'); }
     function placeInSlot(key, slotIdx, locked) {
       var el = tileEls[key], b = slotBoxes[slotIdx];
       el.style.left = b[0] + 'px'; el.style.top = b[1] + 'px';
@@ -461,53 +584,17 @@
       delete el.dataset.slot;
     }
     function firstEmptySlot() {
-      for (var i = 0; i < slots.length; i++) {
-        var el = layerEl.querySelector('.sq-tile[data-slot="' + i + '"]');
-        if (!el) return i;
-      }
+      for (var i = 0; i < slots.length; i++) if (!tileInSlot(i)) return i;
       return -1;
     }
-
-    SEQ_ORDER.forEach(function (key) {
-      var p = SEQ_POS[key];
-      var t = document.createElement('div');
-      t.className = 'sq-tile';
-      t.style.cssText = 'left:' + p[0] + 'px;top:' + p[1] + 'px;width:' + p[2] + 'px;height:' + p[3] + 'px;';
-      t.innerHTML = '<img src="assets/img/' + key + '.png" alt="">';
-      t.dataset.key = key;
-      t.addEventListener('click', function () {
-        if (t.classList.contains('locked')) return;
-        if (t.dataset.slot !== undefined) {
-          // return to bank
-          delete t.dataset.slot;
-          var si = Number(t.dataset.oldSlot);
-          // clear slot class
-          slots.forEach(function (s) { if (s.classList.contains('filled')) s.classList.remove('filled'); });
-          returnToBank(key);
-          refreshFilled();
-          refreshCheck();
-          return;
-        }
-        var i = firstEmptySlot();
-        if (i < 0) { toast('Puno na ang lahat ng kahon — pindutin ang isang larawan para ibalik.', 'info', 1600); return; }
-        placeInSlot(key, i, false);
-        refreshFilled();
-        refreshCheck();
-      });
-      tileEls[key] = t;
-      layerEl.appendChild(t);
-    });
-
     function refreshFilled() {
       slots.forEach(function (s) {
         s.classList.remove('filled');
-        if (layerEl.querySelector('.sq-tile[data-slot="' + s.dataset.i + '"]')) s.classList.add('filled');
+        if (tileInSlot(s.dataset.i)) s.classList.add('filled');
       });
     }
-
-    var checkBtn = null;
     function refreshCheck() {
-      var allPlaced = slots.every(function (s) { return !!layerEl.querySelector('.sq-tile[data-slot="' + s.dataset.i + '"]'); });
+      var allPlaced = slots.every(function (s) { return !!tileInSlot(s.dataset.i); });
       if (allPlaced && !checkBtn) {
         checkBtn = document.createElement('button');
         checkBtn.className = 'pill-blue btn-float';
@@ -519,7 +606,6 @@
         checkBtn.remove(); checkBtn = null;
       }
     }
-
     function checkSeq() {
       var newly = 0;
       slots.forEach(function (s, i) {
@@ -535,8 +621,7 @@
       });
       refreshFilled();
       refreshCheck();
-      if (newly > 0) award('seq14', newly * 2);
-      if (newly > 0) toast('Tama ang ' + newly + ' larawan! +' + (newly * 2) + ' puntos', 'ok', 1300);
+      if (newly > 0) { award('seq14', newly * 2); sfx('good'); toast('Tama ang ' + newly + ' larawan! +' + (newly * 2) + ' puntos', 'ok', 1300); }
       var allLocked = slots.every(function (s, i) {
         var el = layerEl.querySelector('.sq-tile[data-slot="' + i + '"]');
         return el && el.classList.contains('locked');
@@ -550,9 +635,103 @@
           });
         }, 350);
       } else if (newly === 0) {
+        sfx('bad');
         toast('Wala pang tama — subukan muli!', 'bad', 1300);
       }
     }
+
+    function tapTile(key) {
+      var t = tileEls[key];
+      if (!t || t.classList.contains('locked')) return;
+      if (t.dataset.slot !== undefined) {
+        delete t.dataset.slot;
+        returnToBank(key);
+        refreshFilled(); refreshCheck();
+        return;
+      }
+      var i = firstEmptySlot();
+      if (i < 0) { toast('Puno na ang lahat ng kahon — pindutin ang isang larawan para ibalik.', 'info', 1500); return; }
+      placeInSlot(key, i, false);
+      sfx('place');
+      refreshFilled(); refreshCheck();
+    }
+
+    // pointer drag-and-drop (mouse, touch, pen): drop a tile on a slot to place it there
+    function slotAtPoint(cx, cy) {
+      for (var i = 0; i < slots.length; i++) {
+        var r = slots[i].getBoundingClientRect();
+        if (cx >= r.left - 6 && cx <= r.right + 6 && cy >= r.top - 6 && cy <= r.bottom + 6) return i;
+      }
+      return -1;
+    }
+    function onBoard(cx, cy) {
+      var r = cover.getBoundingClientRect();
+      return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom;
+    }
+    function dropTile(key, cx, cy) {
+      var t = tileEls[key];
+      if (!t || t.classList.contains('locked')) return;
+      var si = slotAtPoint(cx, cy);
+      var from = t.dataset.slot !== undefined ? Number(t.dataset.slot) : -1;
+      if (si >= 0) {
+        if (si === from) return;
+        var occ = tileInSlot(si);
+        if (occ && occ !== t) {
+          var okey = occ.dataset.key;
+          if (from >= 0) { delete occ.dataset.slot; placeInSlot(okey, from, false); }
+          else { delete occ.dataset.slot; returnToBank(okey); }
+        }
+        placeInSlot(key, si, false);
+        sfx('place');
+      } else if (from >= 0 && onBoard(cx, cy)) {
+        delete t.dataset.slot;
+        returnToBank(key);
+        sfx('place');
+      }
+      refreshFilled(); refreshCheck();
+    }
+
+    SEQ_ORDER.forEach(function (key) {
+      var p = SEQ_POS[key];
+      var t = document.createElement('div');
+      t.className = 'sq-tile';
+      t.style.cssText = 'left:' + p[0] + 'px;top:' + p[1] + 'px;width:' + p[2] + 'px;height:' + p[3] + 'px;';
+      t.innerHTML = '<img src="assets/img/' + key + '.png" alt="">';
+      t.dataset.key = key;
+      t.addEventListener('click', function () {
+        if (t.dataset.noclick) { delete t.dataset.noclick; return; }
+        tapTile(key);
+      });
+      var drag = null;
+      t.addEventListener('pointerdown', function (e) {
+        if (t.classList.contains('locked') || e.button > 0) return;
+        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+        try { t.setPointerCapture(e.pointerId); } catch (err) {}
+      });
+      t.addEventListener('pointermove', function (e) {
+        if (!drag || drag.id !== e.pointerId) return;
+        var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if (!drag.moved && Math.abs(dx) + Math.abs(dy) > 8) { drag.moved = true; t.classList.add('dragging'); }
+        if (drag.moved) {
+          t.style.transform = 'translate(' + (dx / viewScale) + 'px,' + (dy / viewScale) + 'px) scale(1.03)';
+          e.preventDefault();
+        }
+      });
+      function endDrag(e, cancel) {
+        if (!drag || drag.id !== e.pointerId) return;
+        var d = drag; drag = null;
+        t.style.transform = '';
+        t.classList.remove('dragging');
+        if (!d.moved) return;
+        t.dataset.noclick = '1';
+        setTimeout(function () { delete t.dataset.noclick; }, 180);
+        if (!cancel) dropTile(key, e.clientX, e.clientY);
+      }
+      t.addEventListener('pointerup', function (e) { endDrag(e, false); });
+      t.addEventListener('pointercancel', function (e) { endDrag(e, true); });
+      tileEls[key] = t;
+      layerEl.appendChild(t);
+    });
 
     if (saved) {
       SEQ_CORRECT.forEach(function (key, i) { placeInSlot(key, i, true); });
@@ -602,6 +781,136 @@
     var tt = letters.length * tw + (letters.length - 1) * tg;
     var tx0 = Math.round(720 - tt / 2), ty = 752;
     var tiles = [];
+
+    function tileByK(k) {
+      for (var z = 0; z < tiles.length; z++) if (Number(tiles[z].dataset.k) === Number(k)) return tiles[z];
+      return null;
+    }
+    function nextBlank() {
+      for (var k = 0; k < n; k++) if (!w.fixed[k] && !slotEls[k].dataset.tile) return k;
+      return -1;
+    }
+    function countFilled() {
+      var c = 0;
+      for (var k = 0; k < n; k++) if (slotEls[k].dataset.tile !== undefined) c++;
+      return c;
+    }
+    function unuse(t) {
+      if (!t || t.dataset.where === undefined) return;
+      var k = Number(t.dataset.where), s = slotEls[k];
+      if (s.dataset.tile === t.dataset.k) { delete s.dataset.tile; s.textContent = ''; s.classList.remove('filled'); }
+      delete t.dataset.where;
+      t.classList.remove('used');
+    }
+    function putIn(t, k) {
+      if (!t || k < 0) return false;
+      var s = slotEls[k];
+      if (w.fixed[k] || s.classList.contains('ok')) return false;
+      if (t.dataset.where !== undefined) {
+        var oldK = Number(t.dataset.where);
+        if (oldK !== k) {
+          var os = slotEls[oldK];
+          if (os.dataset.tile === t.dataset.k) { delete os.dataset.tile; os.textContent = ''; os.classList.remove('filled'); }
+        }
+      }
+      if (s.dataset.tile !== undefined) {
+        var prev = tileByK(s.dataset.tile);
+        if (prev && prev !== t) { delete prev.dataset.where; prev.classList.remove('used'); }
+      }
+      s.textContent = t.textContent;
+      s.classList.add('filled');
+      s.dataset.tile = t.dataset.k;
+      t.classList.add('used');
+      t.dataset.where = k;
+      sfx('place');
+      if (countFilled() === hiddenIdx.length) setTimeout(checkWord, 260);
+      return true;
+    }
+    function useTile(t) {
+      if (!t || t.classList.contains('used')) return;
+      var k = nextBlank();
+      if (k < 0) return;
+      putIn(t, k);
+    }
+    function clearAll() {
+      tiles.forEach(function (t) { unuse(t); });
+    }
+    function checkWord() {
+      if (isDone('w' + p)) return;
+      var ok = hiddenIdx.every(function (idx) { return slotEls[idx].textContent === w.word[idx]; });
+      if (ok) {
+        hiddenIdx.forEach(function (idx) {
+          slotEls[idx].textContent = w.word[idx];
+          slotEls[idx].classList.add('ok');
+          slotEls[idx].classList.remove('filled');
+          delete slotEls[idx].dataset.tile;
+        });
+        tiles.forEach(function (t) { t.classList.add('used'); });
+        sfx('good');
+        award('w' + p, 10);
+        showResult({
+          title: 'Tama!', sub: 'Ang sagot ay ' + w.word + '.', pts: 10,
+          nextLabel: 'Magpatuloy >>', onNext: nextPage
+        });
+      } else {
+        sfx('bad');
+        toast('Mali — subukan muli!', 'bad', 1200);
+        setTimeout(clearAll, 300);
+      }
+    }
+    slotEls.forEach(function (s) {
+      s.addEventListener('click', function () {
+        if (s.dataset.tile === undefined || s.classList.contains('ok')) return;
+        var tile = tileByK(s.dataset.tile);
+        if (tile) unuse(tile);
+      });
+    });
+
+    // pointer drag-and-drop (mouse, touch, pen)
+    function slotAtPoint(cx, cy) {
+      for (var k = 0; k < n; k++) {
+        if (w.fixed[k]) continue;
+        var r = slotEls[k].getBoundingClientRect();
+        if (cx >= r.left - 6 && cx <= r.right + 6 && cy >= r.top - 6 && cy <= r.bottom + 6) return k;
+      }
+      return -1;
+    }
+    function attachTileDrag(t) {
+      var drag = null;
+      t.addEventListener('pointerdown', function (e) {
+        if (e.button > 0) return;
+        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+        try { t.setPointerCapture(e.pointerId); } catch (err) {}
+      });
+      t.addEventListener('pointermove', function (e) {
+        if (!drag || drag.id !== e.pointerId) return;
+        var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if (!drag.moved && Math.abs(dx) + Math.abs(dy) > 8) { drag.moved = true; t.classList.add('dragging'); }
+        if (drag.moved) {
+          t.style.transform = 'translate(' + (dx / viewScale) + 'px,' + (dy / viewScale) + 'px) scale(1.06)';
+          e.preventDefault();
+        }
+      });
+      function done(e, cancel) {
+        if (!drag || drag.id !== e.pointerId) return;
+        var d = drag; drag = null;
+        t.style.transform = '';
+        t.classList.remove('dragging');
+        if (!d.moved) return;
+        t.dataset.noclick = '1';
+        setTimeout(function () { delete t.dataset.noclick; }, 180);
+        if (cancel) return;
+        var k = slotAtPoint(e.clientX, e.clientY);
+        if (k >= 0 && !w.fixed[k]) { putIn(t, k); return; }
+        // dropped outside the slots: send a used tile back to the bank
+        var r = bar.getBoundingClientRect();
+        var inBar = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom + 8;
+        if (inBar && t.dataset.where !== undefined) unuse(t);
+      }
+      t.addEventListener('pointerup', function (e) { done(e, false); });
+      t.addEventListener('pointercancel', function (e) { done(e, true); });
+    }
+
     letters.forEach(function (ch, k) {
       var t = document.createElement('div');
       t.className = 'wtile';
@@ -609,72 +918,16 @@
       t.style.left = (tx0 + k * (tw + tg)) + 'px';
       t.style.top = ty + 'px';
       t.dataset.k = k;
-      t.addEventListener('click', function () { useTile(t); });
+      t.addEventListener('click', function () {
+        if (t.dataset.noclick) { delete t.dataset.noclick; return; }
+        useTile(t);
+      });
+      attachTileDrag(t);
       layerEl.appendChild(t);
       tiles.push(t);
     });
-
-    var filled = 0;
-    function nextBlank() {
-      for (var k = 0; k < n; k++) {
-        if (!w.fixed[k] && !slotEls[k].dataset.tile) return k;
-      }
-      return -1;
-    }
-    function useTile(t) {
-      if (t.classList.contains('used')) return;
-      var k = nextBlank();
-      if (k < 0) return;
-      var s = slotEls[k];
-      s.textContent = t.textContent;
-      s.classList.add('filled');
-      s.dataset.tile = t.dataset.k;
-      t.classList.add('used');
-      t.dataset.where = k;
-      filled++;
-      s.onclick = function () {
-        if (!s.dataset.tile) return;
-        var tk = Number(s.dataset.tile);
-        var tile = tiles.filter(function (z) { return Number(z.dataset.k) === tk; })[0];
-        if (tile) tile.classList.remove('used');
-        delete s.dataset.tile;
-        s.textContent = '';
-        s.classList.remove('filled');
-        filled--;
-      };
-      if (filled === hiddenIdx.length) setTimeout(checkWord, 240);
-    }
-    function clearAll() {
-      slotEls.forEach(function (s) {
-        if (s.dataset.tile) {
-          var tk = Number(s.dataset.tile);
-          var tile = tiles.filter(function (z) { return Number(z.dataset.k) === tk; })[0];
-          if (tile) tile.classList.remove('used');
-          delete s.dataset.tile;
-        }
-        if (!w.fixed[Number(s.dataset.i)]) { s.textContent = ''; s.classList.remove('filled'); }
-      });
-      filled = 0;
-    }
-    function checkWord() {
-      var guess = slotEls.map(function (s) { return (s.textContent || '').trim().toUpperCase(); }).join('');
-      if (guess === w.word) {
-        slotEls.forEach(function (s) { s.classList.add('ok'); s.onclick = null; });
-        award('w' + p, 10);
-        showResult({
-          title: 'Tama!', sub: 'Ang salita ay ' + w.word + '.', pts: 10,
-          nextLabel: 'Magpatuloy >>', onNext: nextPage
-        });
-      } else {
-        bar.style.animation = 'shake .35s';
-        setTimeout(function () { bar.style.animation = ''; }, 400);
-        toast('Mali — subukan muli!', 'bad', 1200);
-        setTimeout(clearAll, 450);
-      }
-    }
   }
 
-  /* ---------- how to play ---------- */
   function openHowTo() {
     modalCard.innerHTML =
       closeBtn() +
@@ -683,11 +936,12 @@
       '<ol>' +
       '<li><b>Chapter menu:</b> piliin ang Kabanata 26–30. Maaari ring magpatuloy sa <b>Next &gt;&gt;</b> at bumalik sa <b>&lt;&lt; Back</b>.</li>' +
       '<li><b>Kabanata</b> (o ang menu sa itaas-kaliwa) ay nagbabalik sa chapter menu.</li>' +
-      '<li><b>Mga laro:</b> Memory Game (tapatin ang pares ng card), Sequencing (pindutin ang mga larawan sa tamang pagkakasunod-sunod), Multiple Choice, Character Quiz, at 4 Pics 1 Word (pindutin ang mga letra para mabuo ang salita).</li>' +
+      '<li><b>Mga laro:</b> Memory Game (tapatin ang pares ng card), Sequencing (pindutin o hilahin ang mga larawan sa tamang pagkakasunod-sunod), Multiple Choice, Character Quiz, at 4 Pics 1 Word (pindutin o hilahin ang mga letra para mabuo ang salita).</li>' +
       '<li><b>Puntos:</b> 10 bawat tamang sagot, 2 bawat tamang posisyon sa Sequencing, 5 bawat pares sa Memory Game, 10 bawat 4 Pics 1 Word. Kabuuan: <b>140 puntos</b>.</li>' +
-      '<li>Pindutin ang isang letra o larawan, tapos ito ay mapupunta sa tamang puwang; pindutin muli ang nakaupo para ibalik.</li>' +
+      '<li>Pindutin ang isang letra o larawan at mapupunta ito sa susunod na bakanteng puwang, o kaya ay hilahin ito papunta sa gustong puwang. Pindutin ang nakaupo para ibalik sa puwesto.</li>' +
+      '<li><b>Oras at tunog:</b> may play clock sa kanang itaas at may button para i-mute ang tunog. Ang iskor, oras at kasaysayan ay nakatala sa bawat mag-aaral (pangalan + student number) sa device na ito.</li>' +
       '</ol>' +
-      '<p><b>RECORD</b> — tingnan ang iskor at kasaysayan. <b>ANSWER</b> — answer key ng lahat ng gawain.</p>' +
+      '<p><b>RECORD</b> — iskor, oras, puntos bawat gawain, kasaysayan at lahat ng mag-aaral sa device. <b>ANSWER</b> — answer key ng lahat ng gawain.</p>' +
       '<div class="mrow"><button class="mbtn" onclick="window.__closeModal()">Isara</button></div>';
     openModal();
   }
@@ -704,26 +958,38 @@
     ];
     labels.forEach(function (l) {
       var got = st.res[l[0]];
-      rows += '<tr><td>' + l[1] + '</td><td>' + (got !== undefined ? '<b>' + got + ' / ' + (l[0] === 'mem8' ? 20 : l[0] === 'seq14' ? 10 : 10) + '</b>' : '<span style="opacity:.45">—</span>') + '</td></tr>';
+      rows += '<tr><td>' + l[1] + '</td><td>' + (got !== undefined ? '<b>' + got + ' / ' + (l[0] === 'mem8' ? 20 : 10) + '</b>' : '<span style="opacity:.45">—</span>') + '</td></tr>';
     });
+    var students = '';
+    var keys = Object.keys(store.profiles).filter(function (k) { return store.profiles[k].user || store.profiles[k].student; });
+    if (keys.length) {
+      var list = keys.map(function (k) { return store.profiles[k]; })
+        .sort(function (a, b) { return (b.score || 0) - (a.score || 0); });
+      students = '<h3>Mga mag-aaral sa device na ito (' + list.length + ')</h3>' +
+        '<table><tr><th>Pangalan</th><th>Student No.</th><th>Iskor</th><th>Oras</th></tr>' +
+        list.map(function (pr) {
+          var me = (pr === st) ? ' style="background:rgba(126,185,185,.30);font-weight:800"' : '';
+          return '<tr' + me + '><td>' + esc(pr.user) + '</td><td>' + esc(pr.student) + '</td><td>' + (pr.score || 0) + ' / ' + TOTAL_MAX + '</td><td>' + fmtTime(pr.time || 0) + '</td></tr>';
+        }).join('') + '</table>';
+    }
     var hist = '';
     if (st.hist && st.hist.length) {
-      hist = '<h3>Kasaysayan (device na ito)</h3><table><tr><th>Pangalan</th><th>Student No.</th><th>Iskor</th><th>Kailan</th></tr>' +
+      hist = '<h3>Mga pagtatangka (student na ito)</h3><table><tr><th>Pangalan</th><th>Iskor</th><th>Oras</th><th>Kailan</th></tr>' +
         st.hist.slice(0, 6).map(function (h) {
-          return '<tr><td>' + esc(h.name) + '</td><td>' + esc(h.student) + '</td><td>' + h.score + ' / ' + TOTAL_MAX + '</td><td>' + esc(h.when) + '</td></tr>';
+          return '<tr><td>' + esc(h.name) + '</td><td>' + h.score + ' / ' + TOTAL_MAX + '</td><td>' + fmtTime(h.time || 0) + '</td><td>' + esc(h.when) + '</td></tr>';
         }).join('') + '</table>';
     }
     modalCard.innerHTML =
       closeBtn() +
       '<h2>RECORD</h2>' +
-      '<p><b>' + esc(st.user || '—') + '</b> · Student No. ' + esc(st.student || '—') + '</p>' +
+      '<p><b>' + esc(st.user || '—') + '</b> · Student No. ' + esc(st.student || '—') + ' · ⏱ ' + fmtTime(st.time || 0) + '</p>' +
       '<div class="mbig">' + (st.score || 0) + ' <small>/ ' + TOTAL_MAX + '</small></div>' +
-      '<table>' + rows + '</table>' + hist +
+      students +
+      '<h3>Puntos bawat gawain</h3><table>' + rows + '</table>' + hist +
       '<div class="mrow"><button class="mbtn" onclick="window.__closeModal()">Isara</button></div>';
     openModal();
   }
 
-  /* ---------- answer key ---------- */
   function openAnswer() {
     modalCard.innerHTML =
       closeBtn() +
@@ -787,6 +1053,18 @@
     tab2.textContent = 'ISKOR';
     tab2.style.cssText = 'position:absolute;left:1070px;top:514px;width:222px;text-align:center;font:800 22px var(--ui);color:#5a330d;z-index:6;letter-spacing:1px;pointer-events:none;';
     layerEl.appendChild(tab2);
+    if (pct >= 60) {
+      var colors = ['#fbcb6d', '#7eb9b9', '#e86a5a', '#9bd36a', '#f4e3a1'];
+      for (var ci = 0; ci < 30; ci++) {
+        var cf = document.createElement('i');
+        cf.className = 'confetti';
+        cf.style.left = Math.round(Math.random() * 1400) + 'px';
+        cf.style.background = colors[ci % colors.length];
+        cf.style.animationDelay = (Math.random() * 1.8).toFixed(2) + 's';
+        cf.style.animationDuration = (2.4 + Math.random() * 1.8).toFixed(2) + 's';
+        layerEl.appendChild(cf);
+      }
+    }
     document.getElementById('end-menu').addEventListener('click', function () { go('menu'); });
     document.getElementById('end-again').addEventListener('click', function () {
       st.score = 0; st.res = {}; save(); go('cover');

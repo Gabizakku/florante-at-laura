@@ -217,3 +217,17 @@ body{font-family:var(--ui); color:var(--ink);}
 @media (orientation:portrait) and (max-width: 760px){
   #rotate-hint{display:block;}
 }
+
+/* ---------- completion pass: HUD column, play clock, sound, drag, transitions ---------- */
+.hudcol{position:absolute; top:14px; right:16px; display:flex; flex-direction:column; align-items:flex-end; gap:8px; pointer-events:none; z-index:31;}
+.hudcol .scorechip{position:static; top:auto; right:auto;}
+.timechip{background:rgba(20,12,5,.82); color:#bfeeee; border:2px solid rgba(126,185,185,.6); border-radius:999px; padding:4px 14px; font-weight:800; font-size:19px; pointer-events:none; box-shadow:0 3px 0 rgba(0,0,0,.35); font-variant-numeric:tabular-nums; line-height:1.15;}
+.soundbtn{pointer-events:auto; width:42px; height:42px; border-radius:50%; border:2px solid rgba(255,217,121,.55); background:rgba(20,12,5,.82); color:#ffd979; font-size:20px; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center; box-shadow:0 3px 0 rgba(0,0,0,.35); padding:0;}
+.soundbtn:active{transform:translateY(2px);}
+.sq-tile, .wtile{touch-action:none; user-select:none; -webkit-user-select:none;}
+.sq-tile.dragging, .wtile.dragging{z-index:40; opacity:.92; box-shadow:0 12px 22px rgba(0,0,0,.45); cursor:grabbing;}
+#layer.pagein{animation:pagein .26s ease both;}
+@keyframes pagein{from{opacity:.15; transform:translateY(10px)} to{opacity:1; transform:none}}
+.confetti{position:absolute; top:-26px; width:12px; height:18px; border-radius:3px; z-index:40; pointer-events:none; animation:confFall linear forwards;}
+@keyframes confFall{to{transform:translateY(880px) rotate(720deg); opacity:.15}}
+@media (prefers-reduced-motion: reduce){ #layer.pagein{animation:none;} .confetti{display:none;} }
