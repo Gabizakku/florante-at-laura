@@ -277,7 +277,7 @@
     scene.append(scroll(s.ch));
     if (s.by) scene.append(actor(s.by, right ? '190px' : 'calc(100% - 250px)', 560, 'dim'));
     const t = el('section', 'panel talk' + (right ? ' r' : ''), `<p class="${s.t.length < 34 ? 's' : ''}"><span class="txt">“${esc(s.t)}”</span></p>`);
-    const g = el('div', 'go'); g.append(...navs()); t.append(g, pill('Kabanata', () => go('chapters'), 'y sm kab'));
+    const g = el('div', 'go'); g.append(...navs()); t.append(g, pill('Kabanata', () => FL.kabanata && FL.kabanata[s.ch] ? kabanata(s.ch) : go('chapters'), 'y sm kab'));
     scene.append(t);
     if (s.pair) scene.append(actor(s.pair, '160px', 600, 'speaker'));
     scene.append(actor(s.who, right ? 'calc(100% - 200px)' : s.pair ? '330px' : '200px', 640, 'speaker'));
@@ -504,6 +504,25 @@
   }
 
   /* ---------- menu pages ---------- */
+  /* ---------- Kabanata reader: exact chapter text from the client's STORY LINE doc (Jhoniss, 20:01) ---------- */
+  function kabanata(ch) {
+    const K = FL.kabanata || {}, ids = Object.keys(K).map(Number).sort((a, b) => a - b);
+    if (!K[ch]) ch = ids[0];
+    if (!K[ch]) return go('chapters');
+    const k = K[ch];
+    const tabs = ids.map(n => `<button type="button" class="pill ktab${n === ch ? ' on' : ''}" data-kab="${n}"${n === ch ? ' aria-current="page"' : ''}>${n}</button>`).join('');
+    const verses = k.verses.map(([n, t]) => `<p class="kv"><span class="kn">${n}</span><span class="kt">${esc(t).replace(/\n/g, '<br>')}</span></p>`).join('');
+    openModal('KABANATA ' + ch, `<div class="kread">
+      <div class="ktabs" aria-label="Pumili ng kabanata">${tabs}</div>
+      <h3 class="ksub">${esc(k.sub)}</h3>
+      <p class="knote">Saknong ${k.verses[0][0]}–${k.verses[k.verses.length - 1][0]} mula sa aklat</p>
+      <div class="kverses">${verses}</div>
+      ${k.end ? `<p class="kend">— ${esc(k.end)} —</p>` : ''}
+      ${k.modern ? `<h3 class="ksub">Modernong Tagalog</h3><p class="kmodern">${esc(k.modern)}</p>` : ''}
+    </div>`);
+    card.querySelectorAll('[data-kab]').forEach(b => { b.onclick = () => kabanata(Number(b.dataset.kab)); });
+  }
+
   function howTo() {
     openModal('HOW TO PLAY', `<ul class="rules">
       <li><b>Basahin</b>Pindutin ang Next para sundan ang kuwento, at Back para balikan.</li>
