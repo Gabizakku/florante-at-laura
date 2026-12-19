@@ -2,28 +2,29 @@
 <html lang="fil">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Florante at Laura — E-Book Game (Kabanata 26–30)</title>
-<meta name="description" content="Isang interactive e-book game ng Florante at Laura, Kabanata 26–30 (Pagwawakas).">
-<meta name="theme-color" content="#140d06">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Florante at Laura: E-Book Game (Kabanata 26–30)</title>
+<meta name="description" content="Isang interactive e-book game ng Florante at Laura, Kabanata 26–30.">
+<meta name="theme-color" content="#0f3d3a">
 <meta name="robots" content="noindex, nofollow">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+<link rel="preload" href="assets/fonts/Nunito.woff" as="font" type="font/woff" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="app">
-  <div id="stage">
-    <img id="bg" alt="" draggable="false">
-    <div id="layer"></div>
-    <div id="hud"></div>
-  </div>
+<div id="backdrop" aria-hidden="true"></div>
+<main id="stage">
+  <div id="scene"></div>
+  <div id="hud"></div>
   <div id="toast" role="status" aria-live="polite"></div>
-</div>
-<div id="modal" class="hidden" role="dialog" aria-modal="true"><div id="modal-card"></div></div>
-<div id="rotate-hint">I-rotate ang telepono para sa mas maluwang na tanawin.</div>
-<script src="data.js"></script>
+  <div id="modal" hidden><div id="card" role="dialog" aria-modal="true" tabindex="-1"></div></div>
+</main>
+<script src="heads.js"></script>
+<script src="scenes.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
