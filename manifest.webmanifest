@@ -1,7 +1,7 @@
 {
-  "name": "Florante at Laura: E-Book Game",
+  "name": "Florante at Laura: Larong Aklat",
   "short_name": "Florante at Laura",
-  "description": "Interactive e-book game ng Florante at Laura, Kabanata 26–30.",
+  "description": "Larong aklat ng Florante at Laura, Kabanata 26–30.",
   "lang": "fil",
   "start_url": "./index.html",
   "scope": "./",

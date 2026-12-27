@@ -194,11 +194,11 @@
       if (!d.on && Math.hypot(dx, dy) > 8) { d.on = true; n.classList.add('drag'); }
       if (d.on) { const [x, y] = local(dx, dy); n.style.transform = `translate(${x}px,${y}px) scale(1.05)`; clear(); hit(e)?.classList.add('hot'); }
     };
-    const end = (e, cancel) => {
+    const end = (e, stopped) => {
       if (!d || d.id !== e.pointerId) return;
       const was = d.on; d = null;
       removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel); n.style.transform = ''; n.classList.remove('drag'); clear();
-      if (cancel) return;
+      if (stopped) return;
       if (was) drop(hit(e) || null); else if (!locked()) tap(); // tap here, not on click: a quick tap after a drag gets no click event
     };
     const up = e => end(e), cancel = e => end(e, true);
@@ -241,7 +241,7 @@
   function drawHud() {
     const story = typeof cur === 'number';
     if (story) {
-      const b = el('button', 'burger', '', menu); b.setAttribute('aria-label', 'Menu'); hud.append(b);
+      const b = el('button', 'burger', '', menu); b.setAttribute('aria-label', 'Mga Pagpipilian'); hud.append(b);
       if (S[cur].game) hud.append(el('div', 'score', `${ICON.star(1).replace('<svg', '<svg width="34" height="34"').replace('#F15E62', '#FFC52E')}<b>${st.score} / ${TOTAL}</b>`));
     }
     const s = el('button', 'snd' + (story ? '' : ' solo'), '', () => { store.muted = !store.muted; save(); set(); if (store.muted) musicStop(); else { sfx('tap'); musicKick(); } });
@@ -251,9 +251,9 @@
   function menu() {
     sfx('tap');
     const l = el('div', 'menu-list');
-    [['Ituloy ang kuwento', closeModal], ['New Game', newGame], ['Mga Kabanata', () => go('chapters')], ['How to Play', howTo], ['Record', record], ['Answer', answers], ['Home', () => go('home')]]
+    [['Ituloy ang kuwento', closeModal], ['Bagong Laro', newGame], ['Mga Kabanata', () => go('chapters')], ['Paano Maglaro', howTo], ['Talaan', record], ['Mga Sagot', answers], ['Unang Pahina', () => go('home')]]
       .forEach(([t, f], i) => l.append(pill(t, f, 'big' + (i ? ' y' : ''))));
-    openModal('MENU', l);
+    openModal('MGA PAGPIPILIAN', l);
   }
 
   /* ---------- scene pieces ---------- */
@@ -276,7 +276,7 @@
     s.innerHTML = mid ? head(c.title || 'KABANATA ' + ch, c.title ? 42 : 52) + head(title, 44) : head('KABANATA ' + ch, 54) + c.sub.map(t => head(t, 35)).join('');
     return s;
   }
-  const navs = (skip) => [pill('Back', back, 'y'), pill(skip ? 'Laktawan' : 'Next', next)];
+  const navs = (skip) => [pill('Bumalik', back, 'y'), pill(skip ? 'Laktawan' : 'Susunod', next)];
   function preload(p) {
     const s = S[p]; if (!s) return;
     const list = new Set(s.beats ? s.beats.flatMap(b => b.cast.map(c => c[0])) : [s.who, s.by, s.pair].filter(Boolean));
@@ -292,7 +292,7 @@
     scene.append(scroll(s.ch));
     const box = el('section', 'panel narr', '<p aria-live="polite"></p>');
     const row = el('div', 'navrow'), dots = el('div', 'dots', s.beats.length > 1 ? s.beats.map(() => '<i></i>').join('') : ''), g = el('div', 'go');
-    g.append(pill('Back', () => { if (i > 0) { i--; sfx('page'); show(); } else back(); }, 'y'), pill('Next', () => { if (i < s.beats.length - 1) { i++; sfx('page'); show(); } else next(); }));
+    g.append(pill('Bumalik', () => { if (i > 0) { i--; sfx('page'); show(); } else back(); }, 'y'), pill('Susunod', () => { if (i < s.beats.length - 1) { i++; sfx('page'); show(); } else next(); }));
     row.append(dots, g); box.append(row); scene.append(box);
     function show() {
       const b = s.beats[i];
@@ -337,12 +337,12 @@
     const guard = actor('guard', 'calc(100% - 170px)', 640); guard.style.zIndex = 6;
     const b = el('section', 'panel board mem', '<p class="ask">Hanapin ang magkakaparehong tauhan.</p><div class="cards"></div>');
     const foot = el('div', 'foot'), [bk, nx] = navs(!st.done[s.id]), mid = el('div', 'mid'); foot.append(bk, mid, nx); b.append(foot);
-    scene.append(b, scroll(s.ch, 1, 'MEMORY GAME'), guard);
+    scene.append(b, scroll(s.ch, 1, 'HANAPIN ANG KAPARES'), guard);
     let open = [], found = 0, busy = false; const my = token;
     const say = () => (mid.textContent = `Pares: ${found} / 4`); say();
     shuffle([...FL.memory, ...FL.memory]).forEach(([img, name]) => {
       const c = el('button', 'mc', `<span><b>?</b><i><img alt="" draggable="false" src="${art(img)}"></i></span>`);
-      c.dataset.k = img; c.setAttribute('aria-label', 'Nakataob na card');
+      c.dataset.k = img; c.setAttribute('aria-label', 'Nakataob na baraha');
       if (st.done[s.id]) { c.classList.add('up', 'ok'); c.setAttribute('aria-label', name); found = 4; say(); }
       c.onclick = () => {
         if (busy || c.classList.contains('up')) return;
@@ -359,7 +359,7 @@
         else setTimeout(() => {
           if (my !== token) return;
           sfx('bad');
-          [x, y].forEach(q => { q.classList.add('no'); setTimeout(() => q.classList.remove('up', 'no'), 360); q.setAttribute('aria-label', 'Nakataob na card'); });
+          [x, y].forEach(q => { q.classList.add('no'); setTimeout(() => q.classList.remove('up', 'no'), 360); q.setAttribute('aria-label', 'Nakataob na baraha'); });
           setTimeout(() => (busy = false), 420);
         }, 900);
       };
@@ -378,7 +378,7 @@
     const bays = ans.map(() => { const d = el('div', 'bay'); bank.append(d); return d; });
     let pts = 0, tries = 0;
     const inside = d => $('.tl', d);
-    function refresh() { chk.disabled = !slotEls.every(inside); }
+    function refresh() { slotEls.forEach(d => d.classList.toggle('full', !!inside(d))); chk.disabled = !slotEls.every(inside); }
     function home(t) { bays.find(d => !inside(d)).append(t); }
     function put(t, slot) {
       const from = t.parentElement, o = inside(slot);
@@ -397,6 +397,7 @@
       });
       if (done) { t.classList.add('ok'); slotEls[i].append(t); } else bays[i].append(t);
     });
+    refresh();
     function check() {
       tries++; let got = 0, right = 0;
       slotEls.forEach((d, i) => { const t = inside(d); if (+t.dataset.k === i) { right++; if (!t.classList.contains('ok')) { t.classList.add('ok'); got++; } } else home(t); });
@@ -477,15 +478,15 @@
   }
   function cover() {
     ['florante', 'laura', 'scroll', 'burger', 'bg_gate', 'duke', 'king', 'adolfo'].forEach(n => { new Image().src = art(n); });
-    hero(); scene.append(el('div', 'hero-sub', 'E-Book Game, Kabanata 26–30'));
+    hero(); scene.append(el('div', 'hero-sub', 'Larong Aklat, Kabanata 26–30'));
     const f = el('form', 'form'); f.noValidate = true;
     const field = (id, label, ph, v, len) => `<div class="field"><label for="${id}">${label}</label><input id="${id}" type="text" maxlength="${len}" placeholder="${ph}" value="${esc(v)}" autocomplete="off" spellcheck="false" enterkeyhint="next"></div>`;
-    f.innerHTML = field('u', 'User:', 'Pangalan', st.user, 28) + field('n', 'Student number:', '2026-00123', st.student, 16) + '<button class="pill big" type="submit">Magsimula</button>';
+    f.innerHTML = field('u', 'Pangalan:', 'Juan Dela Cruz', st.user, 28) + field('n', 'Numero ng mag-aaral:', '2026-00123', st.student, 16) + '<button class="pill big" type="submit">Magsimula</button>';
     f.onsubmit = e => {
       e.preventDefault();
       const u = $('#u', f), n = $('#n', f), bad = [u, n].filter(i => !i.value.trim());
       bad.forEach(i => { const p = i.parentElement; p.classList.add('err'); setTimeout(() => p.classList.remove('err'), 600); });
-      if (bad.length) { bad[0].focus(); return toast('Ilagay ang pangalan at student number.', 'bad'); }
+      if (bad.length) { bad[0].focus(); return toast('Ilagay ang pangalan at numero ng mag-aaral.', 'bad'); }
       const k = pkey(u.value, n.value), known = store.profiles[k];
       st = known || (store.profiles[k] = blank(u.value.trim(), n.value.trim()));
       document.activeElement?.blur(); save(); sfx('good'); go('home');
@@ -498,9 +499,9 @@
     const l = actor('laura', 'calc(50% + 40px)', 560), f = actor('florante', 'calc(50% + 270px)', 590); scene.append(l, f);
     const b = el('nav', 'homebtns');
     const resume = st.pos > FIRST;
-    b.append(pill(resume ? 'Ituloy' : 'Play', () => { sfx('tap'); resume ? go(st.pos) : startChapter(26); }, 'big'));
-    if (resume) b.append(pill('New Game', newGame, 'big y'), pill('Mga Kabanata', () => go('chapters'), 'big y'));
-    b.append(pill('How to Play', howTo, 'big y'), pill('Record', record, 'big y'), pill('Answer', answers, 'big y'));
+    b.append(pill(resume ? 'Ituloy' : 'Maglaro', () => { sfx('tap'); resume ? go(st.pos) : startChapter(26); }, 'big'));
+    if (resume) b.append(pill('Bagong Laro', newGame, 'big y'), pill('Mga Kabanata', () => go('chapters'), 'big y'));
+    b.append(pill('Paano Maglaro', howTo, 'big y'), pill('Talaan', record, 'big y'), pill('Mga Sagot', answers, 'big y'));
     scene.append(b);
     const h = el('div', 'hello', `<span>${esc(st.user)}, ${st.score} / ${TOTAL} puntos</span>`); h.append(el('button', '', 'Palitan', () => go('cover'))); scene.append(h);
     if (resume) $('.hello', scene).style.left = '530px';
@@ -517,7 +518,7 @@
       $('.grid', w).append(t);
     }
     scene.append(w);
-    const h = pill('Home', () => go('home'), 'y'); h.style.cssText = 'position:absolute;left:30px;top:26px;z-index:5'; scene.append(h);
+    const h = pill('Unang Pahina', () => go('home'), 'y'); h.style.cssText = 'position:absolute;z-index:5;' + (W < 1600 ? 'left:14px;top:12px;height:56px;min-width:0;padding:0 18px;font-size:24px' : 'left:20px;top:22px'); scene.append(h);
   }
   function finish() {
     const missing = FL.labels.filter(([id]) => !st.done[id]).length;
@@ -532,19 +533,19 @@
     const left = FL.labels.filter(([id]) => !st.done[id]).length;
     const msg = left ? `May ${left} gawain ka pang hindi natatapos. Balikan ang mga kabanata para mabuo ang iyong iskor.` : r >= .8 ? 'Napakahusay! Kabisado mo ang Kabanata 26 hanggang 30.' : 'Magaling! Balikan ang kuwento para mas tumaas pa ang iyong iskor.';
     const b = el('section', 'panel final', `${head('TAPOS NA', 84)}<div class="stars" role="img" aria-label="${stars} sa 5 bituin">${[1, 2, 3, 4, 5].map(i => ICON.star(i <= stars)).join('')}</div><div class="num">${st.score}<small> / ${TOTAL} puntos</small></div><p>${esc(st.user)}, ${esc(st.student)}. Oras: ${clock(st.time)}<br>${msg}</p>`);
-    const g = el('div', 'btns'); g.append(pill('Mga Kabanata', () => go('chapters')), pill('Record', record, 'y'), pill('Maglaro Muli', again, 'y')); b.append(g); scene.append(b);
+    const g = el('div', 'btns'); g.append(pill('Mga Kabanata', () => go('chapters')), pill('Talaan', record, 'y'), pill('Maglaro Muli', again, 'y')); b.append(g); scene.append(b);
     if (r >= .6) for (let i = 0; i < 34; i++) { const c = el('i', 'cf'); c.style.cssText = `left:${Math.random() * 100}%;background:${['#FBCB6B', '#7EB9B9', '#F15E62', '#8FB65A', '#fff'][i % 5]};animation-duration:${2.6 + Math.random() * 2}s;animation-delay:${Math.random() * 1.6}s`; scene.append(c); }
   }
   function again() {
-    const d = el('div', '', '<p style="margin-top:0">Babalik sa zero ang iskor at oras mo. Mananatili sa Record ang mga natapos mong laro.</p>'), g = el('div', 'btns');
+    const d = el('div', '', '<p style="margin-top:0">Babalik sa sero ang iskor at oras mo. Mananatili sa Talaan ang mga natapos mong laro.</p>'), g = el('div', 'btns');
     g.append(pill('Oo, magsimula muli', () => { Object.assign(st, { score: 0, res: {}, done: {}, time: 0, pos: 0, seen: {} }); save(); startChapter(26); }), pill('Huwag muna', closeModal, 'y')); d.append(g);
     openModal('SUBUKAN MULI', d);
   }
   /* "New Game" (client ask 12-20 00:03): back to the start without pressing Back page by page */
   function newGame() {
-    const d = el('div', '', '<p style="margin-top:0">Magsisimula kang muli sa <b>Kabanata 26</b>. Babalik sa zero ang iskor at oras ng laro mo ngayon. Mananatili sa Record ang mga natapos mong laro.</p>'), g = el('div', 'btns');
+    const d = el('div', '', '<p style="margin-top:0">Magsisimula kang muli sa <b>Kabanata 26</b>. Babalik sa sero ang iskor at oras ng laro mo ngayon. Mananatili sa Talaan ang mga natapos mong laro.</p>'), g = el('div', 'btns');
     g.append(pill('Oo, bagong laro', () => { sfx('tap'); Object.assign(st, { score: 0, res: {}, done: {}, time: 0, pos: 0, seen: {} }); save(); startChapter(26); }), pill('Huwag muna', closeModal, 'y')); d.append(g);
-    openModal('NEW GAME', d);
+    openModal('BAGONG LARO', d);
   }
 
   /* ---------- menu pages ---------- */
@@ -568,30 +569,33 @@
   }
 
   function howTo() {
-    openModal('HOW TO PLAY', `<ul class="rules">
-      <li><b>Basahin</b>Pindutin ang Next para sundan ang kuwento, at Back para balikan.</li>
-      <li><b>Memory Game</b>Magbukas ng dalawang card. 5 puntos sa bawat magkaparehong tauhan.</li>
+    openModal('PAANO MAGLARO', `<ul class="rules">
+      <li><b>Basahin</b>Pindutin ang Susunod para sundan ang kuwento, at Bumalik para balikan.</li>
+      <li><b>Hanapin ang Kapares</b>Magbukas ng dalawang baraha. 5 puntos sa bawat magkaparehong tauhan.</li>
       <li><b>Ayusin ang Kuwento</b>Hilahin o pindutin ang larawan papunta sa tamang bilang. 2 puntos bawat tama sa unang subok.</li>
       <li><b>Mga Tanong</b>Piliin ang tamang sagot. 10 puntos sa unang subok, 5 kung umulit.</li>
       <li><b>Sino Ito?</b>Kilalanin ang tauhan mula sa hugis at kulay ng kanyang kasuotan.</li>
       <li><b>Buuin ang Salita</b>Apat na larawan, isang salita. Hilahin o pindutin ang mga letra.</li>
-      <li><b>Iskor</b>${TOTAL} puntos ang pinakamataas. Nakatala ang iskor at oras mo sa Record.</li>
-      <li><b>Menu</b>Nasa itaas na kaliwa ng bawat pahina.</li></ul>`);
+      <li><b>Iskor</b>${TOTAL} puntos ang pinakamataas. Nakatala ang iskor at oras mo sa Talaan.</li>
+      <li><b>Mga Pagpipilian</b>Nasa itaas na kaliwa ng bawat pahina.</li></ul>`);
   }
+  /* saved dates carry English month names, old records too, so they are translated when shown */
+  const BUWAN = { Jan: 'Ene', Feb: 'Peb', Mar: 'Mar', Apr: 'Abr', May: 'Mayo', Jun: 'Hun', Jul: 'Hul', Aug: 'Ago', Sep: 'Set', Oct: 'Okt', Nov: 'Nob', Dec: 'Dis' };
+  const petsa = w => String(w || '').replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b/, (_, m) => BUWAN[m]);
   function record() {
     const rows = FL.labels.map(([id, l]) => `<tr><td>${l}</td><td class="n">${st.done[id] || st.res[id] ? `<b>${st.res[id] || 0}</b> / ${MAX[id]}` : 'Hindi pa'}</td></tr>`).join('');
     const all = Object.values(store.profiles).filter(p => p.user).sort((a, b) => b.score - a.score || a.time - b.time);
-    openModal('RECORD', `<div class="sum"><strong>${st.score}<small> / ${TOTAL}</small></strong><div><b>${esc(st.user)}</b><br>${esc(st.student)}<br>Oras: ${clock(st.time)}</div></div>
+    openModal('TALAAN', `<div class="sum"><strong>${st.score}<small> / ${TOTAL}</small></strong><div><b>${esc(st.user)}</b><br>${esc(st.student)}<br>Oras: ${clock(st.time)}</div></div>
       <h3>Puntos bawat gawain</h3><table>${rows}</table>
-      ${st.hist.length ? `<h3>Mga natapos na laro</h3><table><tr><th>Kailan</th><th class="n">Oras</th><th class="n">Iskor</th></tr>${st.hist.map(h => `<tr><td>${esc(h.when)}</td><td class="n">${clock(h.time)}</td><td class="n">${Number(h.score) || 0} / ${TOTAL}</td></tr>`).join('')}</table>` : ''}
-      <h3>Mga mag-aaral sa device na ito</h3><table><tr><th>Pangalan</th><th>Student number</th><th class="n">Oras</th><th class="n">Iskor</th></tr>${all.map(p => `<tr${p === st ? ' class="me"' : ''}><td>${esc(p.user)}</td><td>${esc(p.student)}</td><td class="n">${clock(p.time)}</td><td class="n">${p.score} / ${TOTAL}</td></tr>`).join('')}</table>`);
+      ${st.hist.length ? `<h3>Mga natapos na laro</h3><table><tr><th>Kailan</th><th class="n">Oras</th><th class="n">Iskor</th></tr>${st.hist.map(h => `<tr><td>${esc(petsa(h.when))}</td><td class="n">${clock(h.time)}</td><td class="n">${Number(h.score) || 0} / ${TOTAL}</td></tr>`).join('')}</table>` : ''}
+      <h3>Mga mag-aaral na naglaro rito</h3><table><tr><th>Pangalan</th><th>Numero ng mag-aaral</th><th class="n">Oras</th><th class="n">Iskor</th></tr>${all.map(p => `<tr${p === st ? ' class="me"' : ''}><td>${esc(p.user)}</td><td>${esc(p.student)}</td><td class="n">${clock(p.time)}</td><td class="n">${p.score} / ${TOTAL}</td></tr>`).join('')}</table>`);
   }
   function answers() {
     const table = `<table>${FL.labels.map(([id, l]) => `<tr><td>${l}</td><td><b>${FL.answers[id]}</b></td></tr>`).join('')}</table>`;
-    if (FL.labels.every(([id]) => st.done[id])) return openModal('ANSWER KEY', table);
+    if (FL.labels.every(([id]) => st.done[id])) return openModal('MGA SAGOT', table);
     const d = el('div', '', '<p style="margin-top:0">Makikita rito ang sagot sa lahat ng laro. Subukan mo munang sagutan ang mga ito.</p>');
     const g = el('div', 'btns'); g.append(pill('Ipakita ang mga sagot', () => { d.innerHTML = table; }), pill('Bumalik', closeModal, 'y')); d.append(g);
-    openModal('ANSWER KEY', d);
+    openModal('MGA SAGOT', d);
   }
 
   /* ---------- keyboard ---------- */

@@ -4,7 +4,7 @@
  * The group's own narration/dialogue script above the REFERENCE line is not included (Jhoniss, 20:01). */
 window.FL.kabanata = {
  "26": {
-  "sub": "PAGTATAKSIL NI ALDOLFO",
+  "sub": "PAGTATAKSIL NI ADOLFO",
   "verses": [
    [
     324,

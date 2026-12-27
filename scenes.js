@@ -12,7 +12,7 @@ window.FL = {
   names: { florante: 'Florante', laura: 'Laura', adolfo: 'Adolfo', aladin: 'Aladin', flerida: 'Flerida', menandro: 'Menandro', kawal: 'Kawal' },
   scenes: {
     3: { ch: 26, bg: 'gate', beats: [
-      { t: 'Binihag ng mga Moro sina Haring Linceo at Duke Briseo, pero nabawi naman sila ni Florante sa kamay ng mga taga-Persya.', cast: [['duke', .2, 500], ['king', .48, 490], ['florante', .83, 560]] },
+      { t: 'Binihag ng mga Moro sina Haring Linceo at Duke Briseo, pero nabawi naman sila ni Florante sa kamay ng mga taga-Persya.', cast: [['king', .2, 490], ['duke', .54, 500], ['florante', .87, 560]] },
       { t: 'Pinalaya na rin ni Florante si Adolfo, ngunit hindi ito natuwa at mas lalo pang nainggit kay Florante dahil siya na naman ang mas angat.', cast: [['adolfo', .25, 580], ['florante', .75, 560]] } ] },
     4: { ch: 26, bg: 'gate', who: 'adolfo', t: 'Palagi na lang si Florante ang bida. Hindi ito maaari!' },
     5: { ch: 26, bg: 'dungeon', beats: [
@@ -72,6 +72,6 @@ window.FL = {
   memory: [['florante', 'Florante'], ['adolfo', 'Adolfo'], ['guard', 'Kawal'], ['laura', 'Laura']],
   /* the five places in the order the story visits them: p3, p5, p9, p11, p13 */
   sequence: [['seq_3', 'Tarangkahan ng Albanya'], ['seq_4', 'Kulungan'], ['seq_2', 'Kagubatan'], ['seq_5', 'Trono ng Sultan'], ['seq_1', 'Bulwagan ng palasyo']],
-  labels: [['mem8', 'Memory Game'], ['seq14', 'Ayusin ang Kuwento'], ['q17', 'Kabanata 29, Tanong 1'], ['q18', 'Kabanata 29, Tanong 2'], ['q27', 'Sino Ito? 1'], ['q28', 'Sino Ito? 2'], ['q29', 'Sino Ito? 3'], ['q30', 'Sino Ito? 4'], ['q31', 'Huling Tanong 1'], ['q32', 'Huling Tanong 2'], ['w33', '4 Pics 1 Word, 1'], ['w34', '4 Pics 1 Word, 2'], ['w35', '4 Pics 1 Word, 3']],
+  labels: [['mem8', 'Hanapin ang Kapares'], ['seq14', 'Ayusin ang Kuwento'], ['q17', 'Kabanata 29, Tanong 1'], ['q18', 'Kabanata 29, Tanong 2'], ['q27', 'Sino Ito? 1'], ['q28', 'Sino Ito? 2'], ['q29', 'Sino Ito? 3'], ['q30', 'Sino Ito? 4'], ['q31', 'Huling Tanong 1'], ['q32', 'Huling Tanong 2'], ['w33', 'Buuin ang Salita 1'], ['w34', 'Buuin ang Salita 2'], ['w35', 'Buuin ang Salita 3']],
   answers: { mem8: 'Florante, Adolfo, Kawal, Laura (tig-dalawa)', seq14: 'Tarangkahan, Kulungan, Kagubatan, Trono, Bulwagan', q17: 'Adolfo', q18: 'Menandro', q27: 'Menandro', q28: 'Florante', q29: 'Flerida', q30: 'Laura', q31: 'Etolya', q32: 'Magpakasal si Flerida kapalit ng paglaya ni Aladin', w33: 'KALAYAAN', w34: 'KATAPANGAN', w35: 'TAKSIL' }
 };

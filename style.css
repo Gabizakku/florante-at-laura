@@ -94,10 +94,10 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 .hero-sub{position:absolute;left:68px;top:148px;font-size:32px;font-weight:900;color:#083b3a}
 .castle-big{position:absolute;right:-60px;bottom:0;height:88%}
 .form{position:absolute;left:60px;top:236px;width:640px;display:flex;flex-direction:column;gap:24px}
-.field{display:flex;align-items:center;gap:16px;height:100px;border-radius:50px;background:var(--paper);border:5px solid var(--line);padding:0 40px;font-size:33px;font-weight:900;color:#1c1006}
+.field{display:flex;align-items:center;gap:16px;height:100px;border-radius:50px;background:var(--paper);border:5px solid var(--line);padding:0 32px;font-size:33px;font-weight:900;color:#1c1006}
 .field:focus-within{background:#FFE2A0;box-shadow:0 0 0 6px rgba(255,255,255,.75)}
 .field.err{animation:shake .35s;border-color:var(--bad)}
-.field label{white-space:nowrap}
+.field label{white-space:nowrap;font-size:28px}
 .field input{flex:1;min-width:0;height:86px;border:0;background:none;font:800 33px Nunito,sans-serif;color:var(--ink);user-select:text;-webkit-user-select:text;outline:none;box-shadow:none}
 .field input::placeholder{color:rgba(75,34,6,.62)}
 .homebtns{position:absolute;left:60px;top:218px;display:grid;gap:12px;width:430px}
@@ -142,10 +142,10 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 
 .row{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;width:100%;margin-top:18px}
 .slot,.bay{position:relative;height:196px;display:flex;flex-direction:column;align-items:center}
-.slot::before{content:"";position:absolute;top:0;left:50%;translate:-50% 0;width:232px;height:128px;border:5px dashed var(--bad);border-radius:64px;background:rgba(255,255,255,.28)}
-.slot:has(.tl)::before{opacity:0}
+.slot::before{content:"";position:absolute;top:0;left:50%;margin-left:-116px;width:232px;height:128px;border:5px dashed var(--bad);border-radius:64px;background:rgba(255,255,255,.28)}
+.slot.full::before{opacity:0}
 .slot.hot::before{background:#fff3cf;border-style:solid}
-.slot em{position:absolute;left:50%;top:38px;translate:-50% 0;font-style:normal;font-size:40px;font-weight:900;color:var(--bad)}
+.slot em{position:absolute;left:0;right:0;text-align:center;top:38px;font-style:normal;font-size:40px;font-weight:900;color:var(--bad)}
 .tl{width:232px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:24px;line-height:1.08;font-weight:800;text-align:center;touch-action:none;position:relative;z-index:2;cursor:grab}
 .tl img{width:232px;height:127px;pointer-events:none;border-radius:64px;object-fit:cover;border:7px solid #5b3820;transition:transform .15s}
 .tl:hover img{transform:scale(1.04)}
@@ -170,7 +170,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 .who .opts{top:560px}
 .who .opt{height:124px}
 .fig{left:50%;margin-left:-250px;width:500px;top:124px;height:404px;overflow:hidden}
-.fig img{position:absolute;left:50%;translate:-50% 0;transition:transform .5s,opacity .4s}
+.fig img{position:absolute;left:0;right:0;margin:0 auto;transition:transform .5s,opacity .4s}
 .fig .blk{height:300px;top:58px}
 .fig .real{height:640px;top:44px;opacity:0;transform:translateY(80px)}
 .fig.shown .blk{opacity:0;transform:scale(.8)}
@@ -193,7 +193,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 .lt.used{visibility:hidden}
 
 /* feedback sheet */
-.sheet{position:absolute;left:50%;bottom:22px;width:min(1120px,calc(100% - 100px));translate:-50% 0;min-height:176px;background:#fff6dc;border:6px solid var(--line);border-radius:34px;z-index:30;display:flex;align-items:center;gap:34px;padding:22px 34px;animation:sheet .4s cubic-bezier(.2,.9,.3,1.1) both;box-shadow:0 12px 0 rgba(0,0,0,.25)}
+.sheet{position:absolute;left:0;right:0;margin:0 auto;bottom:22px;width:min(1120px,calc(100% - 100px));min-height:176px;background:#fff6dc;border:6px solid var(--line);border-radius:34px;z-index:30;display:flex;align-items:center;gap:34px;padding:22px 34px;animation:sheet .4s cubic-bezier(.2,.9,.3,1.1) both;box-shadow:0 12px 0 rgba(0,0,0,.25)}
 .sheet .hd{color:var(--good);flex:none}
 .sheet p{margin:6px 0 0;font-size:30px;line-height:1.25;font-weight:800}
 .sheet .grow{flex:1}
